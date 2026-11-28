@@ -38,13 +38,16 @@ class Player:
     badges: list[str] = field(default_factory=list)
     verify_count: int = 0
     good_call_streak: int = 0
+    code: str | None = None      # session or partner code they joined with
+    age_band: str | None = None  # 13-17, 18-29, 30-59 or 60+
 
     @property
     def level(self) -> int:
         return engine.level_for_xp(self.xp)
 
     def reset(self) -> None:
-        fresh = Player(self.id, self.display_name, self.hints, self.save_conversations)
+        fresh = Player(self.id, self.display_name, self.hints, self.save_conversations,
+                       code=self.code, age_band=self.age_band)
         self.__dict__.update(fresh.__dict__)
 
 

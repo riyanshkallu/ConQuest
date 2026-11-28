@@ -38,6 +38,7 @@ Every non-2xx response has this body:
 | HTTP | `code` | When |
 | --- | --- | --- |
 | 400 | `invalid_request` | Missing/wrong fields, empty message, message over 500 characters |
+| 400 | `invalid_code` | `POST /api/player` got a session or partner code that doesn't exist or is turned off. No player is created |
 | 404 | `player_not_found`, `round_not_found`, `scenario_not_found` | Unknown id |
 | 409 | `round_busy` | Another request for this round is still running |
 | 409 | `round_ended` | Message/action sent after the round ended |
@@ -107,12 +108,20 @@ Creates an anonymous player. Store `player_id` in `localStorage`.
 Request (all fields optional):
 
 ```json
-{ "display_name": "Riya", "other_player_ids": ["p_7f3c9a1e2b4d"] }
+{ "display_name": "Riya", "other_player_ids": ["p_7f3c9a1e2b4d"], "code": "A3YA65", "age_band": "13-17" }
 ```
 
 - `other_player_ids` (proposed, see decision 12): the player ids already saved in this browser,
   up to 10. If any of them is a real player, the new player and those players all earn the
   Family Player badge. Unknown ids are ignored.
+- `code` (2.0): a session code (a class, an event) or partner code (a library, a senior center),
+  made with `backend/scripts/make_code.py`. Case and spaces don't matter. A code that doesn't
+  exist or is turned off gets `400 invalid_code`, and no player is created. With a valid code,
+  the limits per IP address are 200 new players and 1,000 rounds an hour (instead of 30 and
+  200), and the code is saved on the player and each of their rounds.
+- `age_band` (2.0): `"13-17"`, `"18-29"`, `"30-59"` or `"60+"`, from the first-launch age
+  question. Anything else gets `400 invalid_request`. Under 13 never creates a player: the
+  frontend stops at the age question. Saved on the player and each of their rounds.
 
 Response `201`:
 

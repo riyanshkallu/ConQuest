@@ -57,7 +57,7 @@ _players: dict[str, Player] = {}
 _rounds: dict[str, Round] = {}
 
 _PLAYER_COLUMNS = ("display_name", "hints", "save_conversations", "xp", "streak_days", "last_played",
-                   "history", "badges", "verify_count", "good_call_streak")
+                   "history", "badges", "verify_count", "good_call_streak", "code", "age_band")
 
 
 def new_id(prefix: str) -> str:
@@ -178,12 +178,14 @@ def last_scenario_id(player_id: str) -> str | None:
     return max(rounds, key=lambda r: r.started_at).scenario.id if rounds else None
 
 
-def record_finished_round(rnd: Round, save_messages: bool) -> None:
+def record_finished_round(rnd: Round, save_messages: bool, code: str | None = None,
+                          age_band: str | None = None) -> None:
     """Save a finished round's summary, plus its messages if the player allows it."""
     state = rnd.state
     with db.get_engine().begin() as conn:
         conn.execute(insert(db.rounds).values(
-            id=rnd.id, player_id=rnd.player_id, scenario_id=rnd.scenario.id, is_scam=state.is_scam,
+            id=rnd.id, player_id=rnd.player_id, code=code, age_band=age_band,
+            scenario_id=rnd.scenario.id, is_scam=state.is_scam,
             difficulty=state.difficulty, ending=state.ending, points=state.points, xp=rnd.xp_earned,
             turns=state.turns, mistakes=state.mistakes,
             details={**rnd.scenario.raw.get("vars", {}), **({"demo": True} if rnd.demo else {})},
@@ -196,6 +198,25 @@ def record_finished_round(rnd: Round, save_messages: bool) -> None:
                  "flag": m.get("flag"), "analysis": m.get("analysis")}
                 for i, m in enumerate(rnd.transcript)
             ])
+
+
+# ---------------------------------------------------------------------------
+# Session and partner codes
+# ---------------------------------------------------------------------------
+
+def normalize_code(code: str) -> str:
+    return code.strip().upper()
+
+
+def create_code(code: str, kind: str, label: str) -> None:
+    with db.get_engine().begin() as conn:
+        conn.execute(insert(db.codes).values(code=normalize_code(code), kind=kind, label=label,
+                                             active=True, created_at=_now()))
+
+
+def code_is_active(code: str) -> bool:
+    with db.get_engine().connect() as conn:
+        return bool(conn.execute(select(db.codes.c.active).where(db.codes.c.code == normalize_code(code))).scalar())
 
 
 def record_ai_usage(round_id: str | None, role: str, provider: str, model: str,
