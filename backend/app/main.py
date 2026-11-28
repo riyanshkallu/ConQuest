@@ -22,11 +22,12 @@ from .ratelimit import limiter
 WARM_EVERY_SECONDS = 240
 
 if get_settings().sentry_dsn:
-    # Players type into the chat, so request bodies, local variables and AI prompts and replies
-    # never go to Sentry: any of them could hold what a player typed. No IP addresses either.
+    # Players type into the chat, so request bodies, local variables, AI prompts and replies,
+    # and database query values (a saved round holds its transcript) never go to Sentry:
+    # any of them could hold what a player typed. No IP addresses either.
     sentry_sdk.init(dsn=get_settings().sentry_dsn, data_collection={
         "user_info": False, "http_bodies": [], "stack_frame_variables": False,
-        "gen_ai": {"inputs": False, "outputs": False},
+        "gen_ai": {"inputs": False, "outputs": False}, "database_query_data": False,
     })
 
 
