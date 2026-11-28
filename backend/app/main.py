@@ -8,6 +8,7 @@ import asyncio
 import math
 from contextlib import asynccontextmanager
 
+import sentry_sdk
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
@@ -19,6 +20,14 @@ from .config import BACKEND_DIR, get_settings
 from .ratelimit import limiter
 
 WARM_EVERY_SECONDS = 240
+
+if get_settings().sentry_dsn:
+    # Players type into the chat, so request bodies, local variables and AI prompts and replies
+    # never go to Sentry: any of them could hold what a player typed. No IP addresses either.
+    sentry_sdk.init(dsn=get_settings().sentry_dsn, data_collection={
+        "user_info": False, "http_bodies": [], "stack_frame_variables": False,
+        "gen_ai": {"inputs": False, "outputs": False},
+    })
 
 
 async def _keep_warm(llm) -> None:

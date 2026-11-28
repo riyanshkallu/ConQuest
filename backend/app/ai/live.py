@@ -156,7 +156,7 @@ class LiveAI:
         out = await self.llm.json_call(
             self.generator_models, generator.generator_system(), generator.generator_user(scenario, self.rng),
             GeneratedVars, check=lambda o: generator.check_vars(o.root, scenario),
-            max_tokens=300, timeout=self.generator_timeout, budget=self.budgets["generator"],
+            max_tokens=300, timeout=self.generator_timeout, budget=self.budgets["generator"], role="generator",
         )
         return {k: v.strip() for k, v in out.root.items()} if out else None
 
@@ -164,14 +164,14 @@ class LiveAI:
         out = await self.llm.json_call(
             self.explainer_models, explainer.explainer_system(), explainer.explainer_user(request),
             explainer.ExplainerOut, check=lambda o: explainer.check_explanation(o, request), max_tokens=900,
-            budget=self.budgets["explainer"],
+            budget=self.budgets["explainer"], role="explainer",
         )
         return explainer.to_text(out, request) if out else None
 
     async def analyze(self, ctx: TurnContext) -> Analysis:
         out = await self.llm.json_call(
             self.analyzer_models, prompts.analyzer_system(ctx), prompts.analyzer_user(ctx),
-            AnalyzerOut, max_tokens=300, budget=self.budgets["analyzer"],
+            AnalyzerOut, max_tokens=300, budget=self.budgets["analyzer"], role="analyzer",
         )
         if out is None:
             return mock_analysis(ctx)
@@ -190,7 +190,7 @@ class LiveAI:
         out = await self.llm.json_call(
             self.character_models, prompts.character_system(ctx), prompts.character_user(ctx),
             CharacterOut, check=lambda o: check_character(o, ctx), max_tokens=400,
-            budget=self.budgets["character"],
+            budget=self.budgets["character"], role="character",
         )
         if out is None:
             return mock_character_move(ctx)

@@ -17,7 +17,7 @@ from dataclasses import asdict
 from datetime import date, datetime, timezone
 
 from . import engine, progress, schemas, store
-from .ai import stats
+from .ai import stats, usage
 from .ai.base import AIProvider, TurnContext
 from .config import get_settings
 from .explain import build_result, ending_out, explain_request
@@ -146,10 +146,12 @@ async def start_round(player: progress.Player, scenario_id: str, ai: AIProvider,
 
     # A demo seed makes the round repeatable: same names, amounts and card for scam and legit.
     rng = random.Random(demo.seed) if demo and demo.seed is not None else _rng
+    round_id = store.new_id("r")  # made now so the generator's AI call is logged under this round
     if demo and demo.seed is not None:
         ai_vars = None  # hand-written names, so two recorded rounds match
     else:
         # This round's own names and numbers (Scenario Generator). Falls back to the seed's names.
+        usage.current_round.set(round_id)
         ai_vars = await ai.scenario_vars(seed)
         stats.record("generator", ai_vars is not None)
     scenario = make_variant(seed, rng, ai_vars)
@@ -170,7 +172,7 @@ async def start_round(player: progress.Player, scenario_id: str, ai: AIProvider,
         focus_tactics=[t for t in version.get("allowed_tactics", []) if RED_FLAGS[t].category == focus]
         if is_scam and focus else [],
     )
-    rnd = store.Round(id=store.new_id("r"), player_id=player.id, scenario=scenario, state=state,
+    rnd = store.Round(id=round_id, player_id=player.id, scenario=scenario, state=state,
                       demo=demo is not None)
 
     opening = version["opening"]
@@ -191,6 +193,7 @@ async def start_round(player: progress.Player, scenario_id: str, ai: AIProvider,
 
 
 async def send_message(rnd: store.Round, text: str, ai: AIProvider) -> schemas.TurnResponse:
+    usage.current_round.set(rnd.id)
     state = rnd.state
     _require_active(rnd)
 
@@ -220,6 +223,7 @@ async def send_message(rnd: store.Round, text: str, ai: AIProvider) -> schemas.T
 
 
 async def do_action(rnd: store.Round, action: str, link: str | None, ai: AIProvider) -> schemas.ActionResponse:
+    usage.current_round.set(rnd.id)
     state = rnd.state
     _require_active(rnd)
     version = rnd.scenario.version(state.is_scam)
@@ -264,6 +268,7 @@ async def do_action(rnd: store.Round, action: str, link: str | None, ai: AIProvi
 
 
 async def get_result(rnd: store.Round, ai: AIProvider) -> schemas.ResultResponse:
+    usage.current_round.set(rnd.id)
     if not rnd.state.ended:
         raise GameError(409, "round_not_ended", "The round hasn't ended yet.")
     if rnd.result is None:

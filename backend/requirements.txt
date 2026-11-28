@@ -13,6 +13,9 @@ openai>=1.40
 sqlalchemy>=2.0
 psycopg[binary]>=3.2
 
+# Error monitoring (Sentry, free plan). Off unless SENTRY_DSN is set.
+sentry-sdk>=3.0
+
 # Tests
 pytest>=8.0
 httpx>=0.27
