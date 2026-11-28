@@ -12,12 +12,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, RootModel, field_validator, model_validator
 
-from .. import engine
+from .. import engine, store
 from ..config import Settings
 from ..engine import Analysis
 from ..flags import GREEN_FLAGS, RED_FLAGS
 from ..scenarios import Scenario, ai_var_specs
-from . import explainer, generator, prompts
+from . import explainer, generator, moderation, prompts, usage
 from .base import CharacterMove, ExplainerText, ExplainRequest, TurnContext
 from .llm import LLM, parse_models
 from .mock import mock_analysis, mock_character_move
@@ -146,7 +146,8 @@ class LiveAI:
         self.generator_models = parse_models(settings.generator_models)
         self.generator_timeout = settings.generator_timeout_seconds
         self.budgets = {"analyzer": settings.analyzer_budget_seconds, "character": settings.character_budget_seconds,
-                        "explainer": settings.explainer_budget_seconds, "generator": settings.generator_budget_seconds}
+                        "explainer": settings.explainer_budget_seconds, "generator": settings.generator_budget_seconds,
+                        "moderation": settings.moderation_budget_seconds}
         self.explainer_models = parse_models(settings.explainer_models)
         self.rng = random.Random()
 
@@ -187,12 +188,35 @@ class LiveAI:
         )
 
     async def character_move(self, ctx: TurnContext) -> CharacterMove:
-        out = await self.llm.json_call(
-            self.character_models, prompts.character_system(ctx), prompts.character_user(ctx),
-            CharacterOut, check=lambda o: check_character(o, ctx), max_tokens=400,
-            budget=self.budgets["character"], role="character",
+        # An unsafe message is written again once, then replaced with a pre-written line.
+        for _ in range(2):
+            out = await self.llm.json_call(
+                self.character_models, prompts.character_system(ctx), prompts.character_user(ctx),
+                CharacterOut, check=lambda o: check_character(o, ctx), max_tokens=400,
+                budget=self.budgets["character"], role="character",
+            )
+            if out is None:
+                return mock_character_move(ctx)
+            message = out.message.strip()
+            verdict = await self.review(message)
+            if verdict is None:  # the safety review couldn't answer, so don't risk it
+                return mock_character_move(ctx)
+            if verdict.safe:
+                flag = out.tactic if ctx.state.is_scam else out.green_flag
+                return CharacterMove(message=message, flag=flag, pressure=out.pressure, live=True)
+        return mock_character_move(ctx)
+
+    async def review(self, message: str) -> moderation.ModerationOut | None:
+        """Both safety checks. Saves every unsafe message to flagged_messages.
+        Returns None if the AI review didn't answer in time."""
+        word = moderation.blocklist_hit(message)
+        if word:
+            store.record_flagged(usage.current_round.get(), "blocklist", message, word)
+            return moderation.ModerationOut(safe=False, reason=f"blocked word: {word}")
+        verdict = await self.llm.json_call(
+            self.analyzer_models, moderation.SAFETY_SYSTEM, message, moderation.ModerationOut,
+            max_tokens=150, budget=self.budgets["moderation"], role="moderation",
         )
-        if out is None:
-            return mock_character_move(ctx)
-        flag = out.tactic if ctx.state.is_scam else out.green_flag
-        return CharacterMove(message=out.message.strip(), flag=flag, pressure=out.pressure, live=True)
+        if verdict is not None and not verdict.safe:
+            store.record_flagged(usage.current_round.get(), "moderation", message, verdict.reason or "unsafe")
+        return verdict

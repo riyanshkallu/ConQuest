@@ -164,6 +164,13 @@ async def do_action(round_id: str, body: schemas.ActionRequest):
             store.save_round(rnd)
 
 
+@app.post("/api/round/{round_id}/report", response_model=schemas.ReportResponse, status_code=201)
+async def report_message(request: Request, round_id: str, body: schemas.ReportRequest):
+    _limit(f"report:ip:{client_ip(request)}", get_settings().reports_per_ip_per_hour)
+    game.report_message(game.require_round(round_id), body.message_index, body.reason)
+    return schemas.ReportResponse(reported=True)
+
+
 @app.get("/api/round/{round_id}/result", response_model=schemas.ResultResponse)
 async def get_result(round_id: str):
     rnd = game.require_round(round_id)

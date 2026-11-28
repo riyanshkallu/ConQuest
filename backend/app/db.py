@@ -123,6 +123,19 @@ ai_usage = Table(
 )
 
 
+# AI contact messages the safety checks stopped, and messages players reported, for review.
+flagged_messages = Table(
+    "flagged_messages", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("round_id", String(20), index=True),
+    Column("source", String(20), nullable=False),     # blocklist, moderation or report
+    Column("message_index", Integer),                 # position in the chat, for reports only
+    Column("text", Text, nullable=False),             # the contact's message
+    Column("reason", Text, nullable=False),           # the blocked word, the reviewer's reason, or the player's
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+
 def make_engine(url: str) -> Engine:
     if not url:
         url = f"sqlite:///{BACKEND_DIR / 'outsmart.db'}"

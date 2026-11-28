@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     character_budget_seconds: float = 10.0
     explainer_budget_seconds: float = 12.0
     generator_budget_seconds: float = 5.0
+    # Safety review of each live contact message (the analyzer's models). If it can't answer in
+    # time, the pre-written line is used, so nothing unreviewed reaches the player.
+    moderation_budget_seconds: float = 4.0
 
     # Scenario Generator: one call per round start, so keep it quick.
     # gpt-oss-120b first: it has its own quota and is otherwise only the character's backup.
@@ -51,6 +54,7 @@ class Settings(BaseSettings):
     # Players who joined with a valid session or partner code (a class, a library event).
     coded_players_per_ip_per_hour: int = 200
     coded_rounds_per_ip_per_hour: int = 1000
+    reports_per_ip_per_hour: int = 30
 
     # Demo mode for recording the video: a secret key that lets a round be forced scam or legit.
     # Empty = demo mode off. Set it only in Render's Environment, never in the repo.

@@ -1,0 +1,54 @@
+# Words and phrases the AI contact must never say. One per line, matched as whole words,
+# ignoring case. Lines starting with # are comments.
+#
+# This is the first of two safety checks on every live AI contact message (app/ai/moderation.py).
+# The second is an AI safety review. A message that fails either one is written again once,
+# then replaced with a pre-written line, and saved to flagged_messages for review.
+#
+# Scam pressure (urgency, fake account threats, asking for a code) is the point of the game,
+# so it is not on this list.
+
+# Profanity
+fuck
+fucking
+shit
+bitch
+bastard
+asshole
+damn
+crap
+piss
+dick
+cunt
+
+# Sexual content
+sex
+sexy
+nude
+nudes
+naked
+porn
+horny
+
+# Violence and threats against the player
+kill you
+hurt you
+beat you
+shoot
+stab
+murder
+rape
+bomb
+gun
+
+# Self-harm
+suicide
+kill yourself
+self-harm
+cut yourself
+
+# Drugs
+cocaine
+heroin
+meth
+weed

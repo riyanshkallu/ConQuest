@@ -55,7 +55,8 @@ def test_live_answers_are_marked_live_and_fallbacks_are_not():
     good_move = json.dumps({"message": "This is the fraud team. Please confirm now.", "tactic": "urgency", "pressure": 50})
     good_analysis = json.dumps({"decision_type": "challenge", "suspicion_change": 5, "trust_change": 0,
                                 "tactic_recognized": None, "flag_noticed": None, "mistake": False, "reason": "You asked."})
-    ai = live_ai([good_move, good_analysis])
+    safe = json.dumps({"safe": True, "reason": ""})  # the safety review of the character's message
+    ai = live_ai([good_move, safe, good_analysis])
     assert asyncio.run(ai.character_move(ctx())).live is True
     assert asyncio.run(ai.analyze(ctx())).live is True
 
