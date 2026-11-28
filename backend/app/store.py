@@ -219,6 +219,15 @@ def code_is_active(code: str) -> bool:
         return bool(conn.execute(select(db.codes.c.active).where(db.codes.c.code == normalize_code(code))).scalar())
 
 
+def record_flagged(round_id: str | None, source: str, text: str, reason: str,
+                   message_index: int | None = None) -> None:
+    with db.get_engine().begin() as conn:
+        conn.execute(insert(db.flagged_messages).values(
+            round_id=round_id, source=source, message_index=message_index, text=text, reason=reason,
+            created_at=_now(),
+        ))
+
+
 def record_ai_usage(round_id: str | None, role: str, provider: str, model: str,
                     tokens_in: int | None, tokens_out: int | None) -> None:
     with db.get_engine().begin() as conn:

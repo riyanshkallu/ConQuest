@@ -322,6 +322,29 @@ Response `200`: the same shape as the message response, plus two fields:
   player called: the bank, the store, a family member) or `"player"`. Show `official_name` as the
   official's name, e.g. "Aunt Dana: Hi sweetie!".
 
+### `POST /api/round/{round_id}/report` *(2.0)*
+
+A player reports one of the contact's messages, for example from a "Report" link under it.
+It is saved for review and changes nothing in the round, so it works during or after the round.
+
+```json
+{ "message_index": 2, "reason": "It said something rude" }
+```
+
+- `message_index`: the message's position in the chat, counting from 0, with every message
+  counted in order (the opening message is 0, and player messages and notifications count too).
+  It must point to a contact message, otherwise `400 invalid_request`.
+- `reason`: optional, up to 300 characters. Real-looking personal data gets `400 invalid_request`,
+  the same rule as chat messages.
+- Limit: 30 reports per IP address an hour (`429 rate_limited`).
+
+Response `201`: `{ "reported": true }`
+
+Every live AI contact message also passes two safety checks before the player sees it: the
+blocklist in `backend/data/blocklist.txt` and an AI safety review. A message that fails is
+written again once, then replaced with a pre-written line. Both reports and stopped messages
+go to the `flagged_messages` table. This changes no response shapes.
+
 ### `GET /api/round/{round_id}/result`
 
 Only after the round ended (otherwise `409 round_not_ended`).

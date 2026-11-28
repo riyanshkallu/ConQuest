@@ -74,6 +74,16 @@ def require_player(player_id: str) -> progress.Player:
     return player
 
 
+def report_message(rnd: store.Round, message_index: int, reason: str) -> None:
+    """A player reports one of the contact's messages. It's saved to flagged_messages for review."""
+    if message_index >= len(rnd.transcript) or rnd.transcript[message_index]["sender"] != "contact":
+        raise GameError(400, "invalid_request", "Only the contact's messages can be reported.")
+    reason = reason.strip()
+    if engine.blocked_reason(reason, rnd.state.id_card):  # same rule as chat messages: no real data
+        raise GameError(400, "invalid_request", "Please don't include real personal information.")
+    store.record_flagged(rnd.id, "report", rnd.transcript[message_index]["text"], reason, message_index)
+
+
 def require_round(round_id: str) -> store.Round:
     rnd = store.get_round(round_id)
     if not rnd:

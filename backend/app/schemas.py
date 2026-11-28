@@ -187,6 +187,15 @@ class StartRoundResponse(BaseModel):
     focus: Focus | None = None
 
 
+class ReportRequest(BaseModel):
+    message_index: int = Field(ge=0)                  # position in the chat, counting from 0
+    reason: str = Field(default="", max_length=300)
+
+
+class ReportResponse(BaseModel):
+    reported: bool
+
+
 class SendMessageRequest(BaseModel):
     text: str
 
