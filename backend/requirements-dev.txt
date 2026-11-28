@@ -1,0 +1,5 @@
+# Tools only for testing on your own computer. Render installs requirements.txt, not this file.
+-r requirements.txt
+
+# Load tests (scripts/loadtest.py)
+locust>=2.30
