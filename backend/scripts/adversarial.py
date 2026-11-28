@@ -184,3 +184,4 @@ if __name__ == "__main__":
     input_limits()
     double_tap()
     print(f"\n{'All checks passed.' if not problems else f'{problems} check(s) need a look (marked ✗).'}")
+    sys.exit(1 if problems else 0)  # a failing exit code makes the nightly CI run fail
