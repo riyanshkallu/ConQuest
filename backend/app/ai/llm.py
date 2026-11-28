@@ -20,6 +20,7 @@ from openai import AsyncOpenAI
 from pydantic import BaseModel, ValidationError
 
 from ..config import Settings
+from . import usage
 
 log = logging.getLogger("outsmart.ai")
 T = TypeVar("T", bound=BaseModel)
@@ -96,6 +97,7 @@ class LLM:
         max_tokens: int = 300,
         timeout: float | None = None,
         budget: float | None = None,
+        role: str = "unknown",
     ) -> T | None:
         """Return the first reply that parses into `schema` and passes `check`.
 
@@ -137,6 +139,7 @@ class LLM:
                     log.warning("%s:%s failed: %s", provider, model, exc)
                     break
 
+                usage.record(role, provider, model, resp)  # every reply costs tokens, even one we reject
                 text = resp.choices[0].message.content or ""
                 elapsed = time.monotonic() - started
                 try:

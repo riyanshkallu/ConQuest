@@ -198,6 +198,15 @@ def record_finished_round(rnd: Round, save_messages: bool) -> None:
             ])
 
 
+def record_ai_usage(round_id: str | None, role: str, provider: str, model: str,
+                    tokens_in: int | None, tokens_out: int | None) -> None:
+    with db.get_engine().begin() as conn:
+        conn.execute(insert(db.ai_usage).values(
+            round_id=round_id, role=role, provider=provider, model=model,
+            tokens_in=tokens_in, tokens_out=tokens_out, created_at=_now(),
+        ))
+
+
 # ---------------------------------------------------------------------------
 # Health and tests
 # ---------------------------------------------------------------------------

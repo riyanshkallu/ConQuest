@@ -93,6 +93,21 @@ live_rounds = Table(
 )
 
 
+# One row for every live AI call, to work out what a round costs. No foreign key to rounds:
+# that table only gets a round once it finishes, and the generator runs before the round exists.
+ai_usage = Table(
+    "ai_usage", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("round_id", String(20), index=True),       # empty for calls made outside a round
+    Column("role", String(20), nullable=False),       # generator, analyzer, character or explainer
+    Column("provider", String(20), nullable=False),
+    Column("model", String(80), nullable=False),
+    Column("tokens_in", Integer),                     # empty if the provider sent no token counts
+    Column("tokens_out", Integer),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+
 def make_engine(url: str) -> Engine:
     if not url:
         url = f"sqlite:///{BACKEND_DIR / 'outsmart.db'}"

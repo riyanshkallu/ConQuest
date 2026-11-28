@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # Empty = demo mode off. Set it only in Render's Environment, never in the repo.
     demo_key: str = ""
 
+    # Sentry error monitoring. Empty = off. Set it only in Render's Environment and your own .env.
+    sentry_dsn: str = ""
+
     # Game tuning
     max_turns: int = 10
     scam_ratio: float = 0.65
