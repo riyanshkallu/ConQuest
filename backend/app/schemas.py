@@ -49,6 +49,8 @@ class SettingsUpdate(BaseModel):
 class CreatePlayerRequest(BaseModel):
     display_name: str | None = Field(default=None, max_length=30)
     other_player_ids: list[str] = Field(default_factory=list, max_length=10)  # profiles already on this device
+    code: str | None = Field(default=None, max_length=40)  # session or partner code
+    age_band: Literal["13-17", "18-29", "30-59", "60+"] | None = None
 
 
 class PlayerResponse(BaseModel):

@@ -14,7 +14,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Engine, ForeignKey, Integer, MetaData, String,
-                        Table, Text, create_engine, text)
+                        Table, Text, create_engine, inspect, text)
 from sqlalchemy.pool import StaticPool
 
 from .config import BACKEND_DIR, get_settings
@@ -35,6 +35,8 @@ players = Table(
     Column("verify_count", Integer, nullable=False),
     Column("good_call_streak", Integer, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("code", String(40)),                       # session or partner code they joined with
+    Column("age_band", String(10)),                   # 13-17, 18-29, 30-59 or 60+
 )
 
 radar = Table(
@@ -60,6 +62,19 @@ rounds = Table(
     Column("details", JSON),                         # this round's generated names and numbers
     Column("started_at", DateTime(timezone=True), nullable=False),
     Column("ended_at", DateTime(timezone=True), nullable=False),
+    Column("code", String(40)),                       # the player's code and age band when they played it
+    Column("age_band", String(10)),
+)
+
+# Session codes (a class, an event) and partner codes (a library, a senior center).
+# Players who join with an active code get higher rate limits.
+codes = Table(
+    "codes", metadata,
+    Column("code", String(40), primary_key=True),
+    Column("kind", String(10), nullable=False),       # session or partner
+    Column("label", String(100), nullable=False),     # who it's for, e.g. "Ms. Lee period 3"
+    Column("active", Boolean, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
 )
 
 # How many of the round's AI answers came from a live model vs the fallback lines.
@@ -125,12 +140,27 @@ def make_engine(url: str) -> Engine:
 
 def create_tables(engine: Engine) -> None:
     metadata.create_all(engine)
+    _add_missing_columns(engine)
     if engine.dialect.name == "postgresql":
         # Supabase also exposes tables through a public web API. Row level security with no
         # policies switches that off. The app connects as the tables' owner, so it isn't affected.
         with engine.begin() as conn:
             for table in metadata.sorted_tables:
                 conn.execute(text(f'ALTER TABLE "{table.name}" ENABLE ROW LEVEL SECURITY'))
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """create_all makes missing tables but never changes existing ones. This adds columns that a
+    newer version defines to tables an older version made, such as the live Supabase tables.
+    New columns must allow empty values, since the rows already there have none."""
+    inspector = inspect(engine)
+    with engine.begin() as conn:
+        for table in metadata.sorted_tables:
+            have = {c["name"] for c in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name not in have:
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" '
+                                      f'{column.type.compile(engine.dialect)}'))
 
 
 @lru_cache

@@ -52,8 +52,9 @@ class GameError(Exception):
 # Players and scenarios
 # ---------------------------------------------------------------------------
 
-def create_player(display_name: str | None, other_player_ids: list[str] = ()) -> progress.Player:
-    player = progress.Player(id=store.new_id("p"), display_name=display_name)
+def create_player(display_name: str | None, other_player_ids: list[str] = (), code: str | None = None,
+                  age_band: str | None = None) -> progress.Player:
+    player = progress.Player(id=store.new_id("p"), display_name=display_name, code=code, age_band=age_band)
     # A second profile on the same device earns everyone on it Family Player. Unknown ids are ignored.
     others = [p for p in map(store.get_player, dict.fromkeys(other_player_ids)) if p]
     if others:
@@ -346,7 +347,9 @@ def _finalize(rnd: store.Round) -> None:
     if player:
         rnd.new_badges = progress.update_after_round(player, rnd.state, date.today())
         store.save_player(player)
-    store.record_finished_round(rnd, save_messages=player.save_conversations if player else False)
+    store.record_finished_round(rnd, save_messages=player.save_conversations if player else False,
+                                code=player.code if player else None,
+                                age_band=player.age_band if player else None)
 
 
 def _context(rnd: store.Round, text: str, decision: str = "neutral", code_now: bool = False) -> TurnContext:

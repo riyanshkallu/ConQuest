@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     players_per_ip_per_hour: int = 30
     rounds_per_player_per_hour: int = 30
     rounds_per_ip_per_hour: int = 200
+    # Players who joined with a valid session or partner code (a class, a library event).
+    coded_players_per_ip_per_hour: int = 200
+    coded_rounds_per_ip_per_hour: int = 1000
 
     # Demo mode for recording the video: a secret key that lets a round be forced scam or legit.
     # Empty = demo mode off. Set it only in Render's Environment, never in the repo.

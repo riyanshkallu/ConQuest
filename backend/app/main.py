@@ -85,9 +85,16 @@ async def health():
 
 @app.post("/api/player", response_model=schemas.PlayerResponse, status_code=201)
 async def create_player(request: Request, body: schemas.CreatePlayerRequest | None = None):
-    _limit(f"player:ip:{client_ip(request)}", get_settings().players_per_ip_per_hour)
+    settings = get_settings()
     body = body or schemas.CreatePlayerRequest()
-    player = game.create_player(body.display_name, body.other_player_ids)
+    code = store.normalize_code(body.code) if body.code is not None else None
+    valid = bool(code) and store.code_is_active(code)
+    # A wrong code still counts toward the normal limit, so codes can't be guessed in a loop.
+    _limit(f"player:ip:{client_ip(request)}",
+           settings.coded_players_per_ip_per_hour if valid else settings.players_per_ip_per_hour)
+    if code is not None and not valid:
+        raise game.GameError(400, "invalid_code", "That code isn't valid. Check it with whoever gave it to you.")
+    player = game.create_player(body.display_name, body.other_player_ids, code, body.age_band)
     return _player_out(player)
 
 
@@ -129,9 +136,12 @@ async def list_scenarios(player_id: str):
 @app.post("/api/round/start", response_model=schemas.StartRoundResponse, status_code=201)
 async def start_round(request: Request, body: schemas.StartRoundRequest):
     settings = get_settings()
-    _limit(f"round:ip:{client_ip(request)}", settings.rounds_per_ip_per_hour)
+    player = game.require_player(body.player_id)
+    coded = player.code is not None and store.code_is_active(player.code)
+    _limit(f"round:ip:{client_ip(request)}",
+           settings.coded_rounds_per_ip_per_hour if coded else settings.rounds_per_ip_per_hour)
     _limit(f"round:player:{body.player_id}", settings.rounds_per_player_per_hour)
-    return await game.start_round(game.require_player(body.player_id), body.scenario_id, get_ai(), body.focus, body.demo)
+    return await game.start_round(player, body.scenario_id, get_ai(), body.focus, body.demo)
 
 
 @app.post("/api/round/{round_id}/message", response_model=schemas.TurnResponse)
