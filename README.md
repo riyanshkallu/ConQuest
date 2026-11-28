@@ -1,6 +1,8 @@
 <!-- ConQuest v1.0, Congressional App Challenge 2026 -->
 # ConQuest
 
+[![CI](https://github.com/riyanshkallu/ConQuest/actions/workflows/ci.yml/badge.svg?branch=v2-main)](https://github.com/riyanshkallu/ConQuest/actions/workflows/ci.yml)
+
 **Can you survive a conversation with an AI that is trying to manipulate you, and can you tell
 when someone is actually telling the truth?**
 

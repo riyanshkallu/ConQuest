@@ -1,0 +1,27 @@
+name: Nightly attack test
+
+on:
+  schedule:
+    - cron: "0 8 * * *"  # 08:00 UTC every night
+  workflow_dispatch:
+  # GitHub runs scheduled workflows only from main, so until v2-main is merged into main,
+  # this also runs on any pull request that changes this file or the attack script.
+  pull_request:
+    paths:
+      - .github/workflows/nightly.yml
+      - backend/scripts/adversarial.py
+
+jobs:
+  attack-live-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Render puts the free service to sleep after 15 idle minutes, and waking it takes about a minute.
+      - name: Wake up the live site
+        run: curl --silent --fail --retry 10 --retry-delay 15 --retry-all-errors --max-time 60 https://conquestgame.onrender.com/api/health
+      - name: Run the attack script against the live site
+        working-directory: backend
+        run: python scripts/adversarial.py https://conquestgame.onrender.com
